@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planning Quais — Déchargement</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Barlow+Condensed:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #f0ede8;
+  --surface:  #faf8f5;
+  --surface2: #e8e4dc;
+  --border:   #d0c8bc;
+  --ink:      #1a1714;
+  --muted:    #8a8078;
+  --q1:       #c0392b;
+  --q2:       #1a6b3c;
+  --q3:       #1a4a7a;
+  --q1-light: #fdecea;
+  --q2-light: #e8f5ed;
+  --q3-light: #e8f0f8;
+  --accent:   #e07b20;
+  --slot-h:   36px;
+  --label-w:  62px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  font-family: 'Barlow Condensed', sans-serif;
+  min-height: 100vh;
+  color: var(--ink);
+}
+
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:0; opacity:.5;
+}
+
+/* ── HEADER ── */
+header {
+  background: var(--ink);
+  color: #f0ede8;
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top:0; z-index:100;
+}
+
+.brand { display:flex; flex-direction:column; }
+.brand-name {
+  font-size: 1.5rem; font-weight:800; letter-spacing:.12em;
+  text-transform:uppercase; line-height:1; color:#f0ede8;
+}
+.brand-sub {
+  font-family:'IBM Plex Mono', monospace;
+  font-size:.65rem; color:var(--accent);
+  letter-spacing:.12em; margin-top:3px;
+}
+
+.header-center { display:flex; align-items:center; gap:10px; }
+.date-btn {
+  background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.15);
+  color:#f0ede8; width:32px; height:32px; border-radius:4px;
+  cursor:pointer; font-size:1.1rem;
+  display:flex; align-items:center; justify-content:center;
+  transition:background .12s;
+}
+.date-btn:hover { background:rgba(255,255,255,.2); }
+#display-date {
+  font-family:'IBM Plex Mono', monospace;
+  font-size:.9rem; color:var(--accent);
+  min-width:118px; text-align:center; font-weight:600;
+}
+
+.print-btn {
+  display:flex; align-items:center; gap:7px;
+  background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25);
+  color:#f0ede8; padding:8px 16px; border-radius:5px;
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700; font-size:.9rem;
+  text-transform:uppercase; letter-spacing:.08em;
+  cursor:pointer; transition:background .12s;
+}
+.print-btn:hover { background:rgba(255,255,255,.2); }
+
+/* ── PAGE ── */
+.page { position:relative; z-index:1; padding:16px 16px 40px; }
+
+/* ── GLOBAL STATS ── */
+.global-stats {
+  display:flex; gap:10px; margin-bottom:14px;
+}
+.gstat {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:6px; padding:10px 16px;
+  display:flex; align-items:center; gap:10px; flex:1;
+}
+.gstat-bar { width:3px; height:30px; border-radius:2px; flex-shrink:0; }
+.gstat-num { font-size:1.5rem; font-weight:800; line-height:1; }
+.gstat-lbl { font-family:'IBM Plex Mono',monospace; font-size:.6rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+
+/* ── GRID WRAPPER ── */
+.grid-outer {
+  background:var(--surface);
+  border:2px solid var(--ink);
+  border-radius:8px;
+  overflow:hidden;
+  box-shadow:4px 4px 0 var(--ink);
+  width:100%;
+}
+
+/* ── QUAI HEADERS ── */
+.quai-header-row {
+  display:grid;
+  grid-template-columns: var(--label-w) repeat(3, 1fr);
+  border-bottom:2px solid var(--ink);
+  background:var(--surface2);
+}
+.col-empty { border-right:1px solid var(--border); }
+
+.quai-hdr {
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:6px;
+  padding:12px 14px;
+  border-right:1px solid var(--border);
+}
+.quai-hdr:last-child { border-right:none; }
+
+.quai-hdr-top {
+  display:flex; align-items:center; gap:8px;
+  font-size:1.2rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+}
+.quai-hdr .dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
+
+.quai-occ {
+  display:flex; align-items:center; gap:10px; width:100%;
+}
+.occ-bar-wrap {
+  flex:1; height:7px; background:var(--border);
+  border-radius:4px; overflow:hidden;
+}
+.occ-bar-fill {
+  height:100%; border-radius:4px;
+  transition:width .4s ease;
+}
+.occ-label {
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.75rem; font-weight:700;
+  white-space:nowrap; min-width:38px; text-align:right;
+}
+.occ-time {
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.68rem; color:var(--muted);
+  white-space:nowrap; min-width:46px;
+}
+
+.q1-hdr .quai-hdr-top { color:var(--q1); }
+.q2-hdr .quai-hdr-top { color:var(--q2); }
+.q3-hdr .quai-hdr-top { color:var(--q3); }
+.q1-hdr .occ-bar-fill  { background:var(--q1); }
+.q2-hdr .occ-bar-fill  { background:var(--q2); }
+.q3-hdr .occ-bar-fill  { background:var(--q3); }
+.q1-hdr .occ-label     { color:var(--q1); }
+.q2-hdr .occ-label     { color:var(--q2); }
+.q3-hdr .occ-label     { color:var(--q3); }
+
+/* ── PLANNING SCROLL ── */
+.plan-scroll {
+  overflow-y:auto;
+  max-height:calc(100vh - 240px);
+}
+
+/* ── GRID ── */
+.plan-grid {
+  display:grid;
+  grid-template-columns: var(--label-w) repeat(3, 1fr);
+  position:relative;
+  user-select:none;
+  width:100%;
+}
+
+.t-label {
+  height:var(--slot-h);
+  display:flex; align-items:center; justify-content:flex-end;
+  padding-right:9px;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.72rem; color:var(--muted);
+  border-right:1px solid var(--border);
+  border-bottom:1px solid transparent;
+  position:relative; flex-shrink:0;
+}
+.t-label.hour {
+  color:var(--ink); font-weight:700; font-size:.78rem;
+  border-bottom-color:var(--border);
+}
+.t-label.half { color:var(--muted); font-size:.68rem; }
+.t-label.hour::after {
+  content:'';
+  position:absolute; right:-1px; top:0;
+  width:1000px; height:1px;
+  background:var(--border); pointer-events:none;
+}
+
+.slot {
+  height:var(--slot-h);
+  border-right:1px solid var(--border);
+  border-bottom:1px solid rgba(0,0,0,.04);
+  position:relative; cursor:crosshair;
+  transition:background .08s;
+}
+.slot:last-child { border-right:none; }
+.slot.hour-start { border-bottom:1px solid var(--border); }
+.slot.half-start { border-bottom:1px dashed rgba(0,0,0,.1); }
+
+.slot:hover         { background:rgba(0,0,0,.03); }
+.slot.q1-col:hover  { background:rgba(192,57,43,.06); }
+.slot.q2-col:hover  { background:rgba(26,107,60,.06); }
+.slot.q3-col:hover  { background:rgba(26,74,122,.06); }
+.slot.selecting     { background:rgba(224,123,32,.2) !important; }
+
+/* ── EVENTS ── */
+.event-block {
+  position:absolute;
+  left:4px; right:4px; top:2px;
+  border-radius:5px;
+  padding:4px 10px;
+  overflow:hidden; cursor:pointer; z-index:10;
+  display:flex; flex-direction:column; justify-content:center;
+  transition:filter .1s, box-shadow .1s;
+  border-left:4px solid;
+}
+.event-block:hover { filter:brightness(1.04); box-shadow:0 2px 8px rgba(0,0,0,.15); }
+
+.event-block.q1 { background:var(--q1-light); border-color:var(--q1); }
+.event-block.q2 { background:var(--q2-light); border-color:var(--q2); }
+.event-block.q3 { background:var(--q3-light); border-color:var(--q3); }
+
+.ev-carrier {
+  font-size:1rem; font-weight:800;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  line-height:1.2;
+}
+.event-block.q1 .ev-carrier { color:var(--q1); }
+.event-block.q2 .ev-carrier { color:var(--q2); }
+.event-block.q3 .ev-carrier { color:var(--q3); }
+
+.ev-time {
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.72rem; color:var(--muted); margin-top:2px;
+}
+
+.ev-del {
+  position:absolute; top:4px; right:5px;
+  width:18px; height:18px; border-radius:3px;
+  background:rgba(0,0,0,.08); border:none;
+  font-size:.65rem; cursor:pointer; color:var(--muted);
+  display:none; align-items:center; justify-content:center;
+}
+.event-block:hover .ev-del { display:flex; }
+.ev-del:hover { background:rgba(0,0,0,.2); color:var(--ink); }
+
+/* ── PAUSE ── */
+.event-block.pause {
+  background:#1a1714 !important;
+  border-color:#666 !important;
+}
+.event-block.pause .ev-carrier {
+  color:#f0ede8 !important;
+  letter-spacing:.1em; text-transform:uppercase; font-size:.95rem;
+}
+.event-block.pause .ev-time { color:#6a6560 !important; }
+.event-block.pause .ev-del  { color:#6a6560; }
+
+/* ── NOW LINE ── */
+.now-line {
+  position:absolute; left:0; right:0; height:2px;
+  background:var(--accent); z-index:20; pointer-events:none;
+}
+.now-line::before {
+  content:''; position:absolute; left:-4px; top:-4px;
+  width:10px; height:10px; background:var(--accent); border-radius:50%;
+}
+
+/* ── MODAL ── */
+.overlay {
+  position:fixed; inset:0;
+  background:rgba(26,23,20,.65);
+  backdrop-filter:blur(4px);
+  z-index:200; display:none; align-items:center; justify-content:center;
+}
+.overlay.open { display:flex; animation:fadeIn .15s; }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes up { from{transform:translateY(14px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+.modal {
+  background:var(--surface); border:2px solid var(--ink);
+  border-radius:8px; width:380px; max-width:calc(100vw - 32px);
+  box-shadow:6px 6px 0 var(--ink); animation:up .18s ease; overflow:hidden;
+}
+.modal-hd {
+  background:var(--ink); color:#f0ede8;
+  padding:14px 18px; display:flex; align-items:center; justify-content:space-between;
+}
+.modal-title { font-size:1.05rem; font-weight:800; text-transform:uppercase; letter-spacing:.1em; }
+.modal-range { font-family:'IBM Plex Mono',monospace; font-size:.72rem; color:var(--accent); margin-top:3px; }
+.modal-x {
+  background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2);
+  color:#f0ede8; width:28px; height:28px; border-radius:4px;
+  cursor:pointer; font-size:.9rem;
+  display:flex; align-items:center; justify-content:center;
+}
+.modal-x:hover { background:rgba(255,255,255,.2); }
+.modal-bd { padding:20px 18px; }
+
+label {
+  display:block; font-family:'IBM Plex Mono',monospace;
+  font-size:.68rem; color:var(--muted);
+  text-transform:uppercase; letter-spacing:.1em; margin-bottom:6px;
+}
+input {
+  width:100%; background:var(--surface2);
+  border:1px solid var(--border); border-radius:5px;
+  padding:11px 12px;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:1.05rem; color:var(--ink); outline:none;
+  transition:border-color .12s;
+}
+input:focus { border-color:var(--ink); }
+
+.modal-ft {
+  padding:12px 18px; border-top:1px solid var(--border);
+  display:flex; gap:8px; justify-content:flex-end;
+}
+.btn { padding:10px 20px; border-radius:5px; font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:.9rem; text-transform:uppercase; letter-spacing:.06em; cursor:pointer; transition:all .12s; border:2px solid; }
+.btn-ghost { background:transparent; border-color:var(--border); color:var(--muted); }
+.btn-ghost:hover { border-color:var(--ink); color:var(--ink); }
+.btn-primary { background:var(--ink); border-color:var(--ink); color:#f0ede8; }
+.btn-primary:hover { background:#3a3530; }
+
+.err { font-family:'IBM Plex Mono',monospace; font-size:.65rem; color:var(--q1); margin-top:6px; display:none; }
+
+/* ── TOAST ── */
+.toast {
+  position:fixed; bottom:20px; left:50%;
+  transform:translateX(-50%) translateY(60px);
+  background:var(--ink); color:#f0ede8;
+  padding:10px 22px; border-radius:5px;
+  font-family:'IBM Plex Mono',monospace; font-size:.75rem;
+  z-index:300; white-space:nowrap;
+  border-left:3px solid var(--accent);
+  transition:transform .25s ease;
+}
+.toast.show { transform:translateX(-50%) translateY(0); }
+
+/* ── HELP BAR ── */
+.help-bar {
+  margin-top:12px;
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.65rem; color:var(--muted);
+  display:flex; gap:24px; align-items:center; flex-wrap:wrap;
+}
+
+/* ── PRINT ── */
+@media print {
+  @page { size:A4 landscape; margin:8mm 7mm; }
+  * { -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+  body { background:#fff !important; }
+  body::before { display:none; }
+  header {
+    position:static !important; background:#1a1714 !important;
+    padding:7px 14px !important; margin-bottom:6px; border-radius:4px;
+  }
+  .print-btn,.date-btn,.help-bar,.global-stats,.overlay,.toast,.ev-del { display:none !important; }
+  .page { padding:0 !important; }
+  .grid-outer { box-shadow:none !important; border:1.5px solid #1a1714 !important; border-radius:4px !important; overflow:visible !important; }
+  .plan-scroll { overflow:visible !important; max-height:none !important; }
+  .quai-header-row,.plan-grid { grid-template-columns:50px repeat(3,1fr) !important; width:100% !important; }
+  .t-label  { height:18px !important; font-size:.55rem !important; }
+  .slot     { height:18px !important; }
+  .quai-hdr { padding:6px 8px !important; gap:4px !important; }
+  .quai-hdr-top { font-size:.85rem !important; }
+  .occ-label { font-size:.6rem !important; }
+  .occ-time  { font-size:.55rem !important; }
+  .event-block { border-radius:2px !important; padding:2px 5px !important; }
+  .ev-carrier  { font-size:.7rem !important; }
+  .ev-time     { font-size:.55rem !important; }
+  .brand-sub::after { content:" — " attr(data-date); }
+  .event-block.pause { background:#1a1714 !important; border-color:#888 !important; }
+  .event-block.pause .ev-carrier { color:#f0ede8 !important; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-name">Quai·Plan</div>
+    <div class="brand-sub" id="brandSub">déchargement · 06h00 → 11h00</div>
+  </div>
+  <div class="header-center">
+    <button class="date-btn" id="prev">‹</button>
+    <div id="display-date">--/--/----</div>
+    <button class="date-btn" id="next">›</button>
+  </div>
+  <button class="print-btn" onclick="window.print()" title="Imprimer (Ctrl+P)">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="6 9 6 2 18 2 18 9"/>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+      <rect x="6" y="14" width="12" height="8"/>
+    </svg>
+    Imprimer
+  </button>
+</header>
+
+<div class="page">
+
+  <div class="global-stats">
+    <div class="gstat">
+      <div class="gstat-bar" style="background:var(--accent)"></div>
+      <div>
+        <div class="gstat-num" id="s-total">0</div>
+        <div class="gstat-lbl">Total RDV</div>
+      </div>
+    </div>
+    <div class="gstat">
+      <div class="gstat-bar" style="background:var(--q1)"></div>
+      <div>
+        <div class="gstat-num" id="s-q1" style="color:var(--q1)">0</div>
+        <div class="gstat-lbl">Quai 1</div>
+      </div>
+    </div>
+    <div class="gstat">
+      <div class="gstat-bar" style="background:var(--q2)"></div>
+      <div>
+        <div class="gstat-num" id="s-q2" style="color:var(--q2)">0</div>
+        <div class="gstat-lbl">Quai 2</div>
+      </div>
+    </div>
+    <div class="gstat">
+      <div class="gstat-bar" style="background:var(--q3)"></div>
+      <div>
+        <div class="gstat-num" id="s-q3" style="color:var(--q3)">0</div>
+        <div class="gstat-lbl">Quai 3</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-outer">
+    <div class="quai-header-row">
+      <div class="col-empty"></div>
+      <div class="quai-hdr q1-hdr">
+        <div class="quai-hdr-top">
+          <span class="dot" style="background:var(--q1)"></span>Quai 1
+        </div>
+        <div class="quai-occ">
+          <span class="occ-time" id="occ-time-1">0 min</span>
+          <div class="occ-bar-wrap"><div class="occ-bar-fill" id="occ-bar-1" style="width:0%"></div></div>
+          <span class="occ-label" id="occ-pct-1">0 %</span>
+        </div>
+      </div>
+      <div class="quai-hdr q2-hdr">
+        <div class="quai-hdr-top">
+          <span class="dot" style="background:var(--q2)"></span>Quai 2
+        </div>
+        <div class="quai-occ">
+          <span class="occ-time" id="occ-time-2">0 min</span>
+          <div class="occ-bar-wrap"><div class="occ-bar-fill" id="occ-bar-2" style="width:0%"></div></div>
+          <span class="occ-label" id="occ-pct-2">0 %</span>
+        </div>
+      </div>
+      <div class="quai-hdr q3-hdr">
+        <div class="quai-hdr-top">
+          <span class="dot" style="background:var(--q3)"></span>Quai 3
+        </div>
+        <div class="quai-occ">
+          <span class="occ-time" id="occ-time-3">0 min</span>
+          <div class="occ-bar-wrap"><div class="occ-bar-fill" id="occ-bar-3" style="width:0%"></div></div>
+          <span class="occ-label" id="occ-pct-3">0 %</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="plan-scroll" id="planScroll">
+      <div class="plan-grid" id="planGrid"></div>
+    </div>
+  </div>
+
+  <div class="help-bar">
+    <span>🖱 <strong>Cliquer-glisser</strong> sur un quai pour sélectionner une plage</span>
+    <span>✕ <strong>Survoler</strong> un RDV pour le supprimer</span>
+    <span>⏸ Saisir <strong>"pause"</strong> (non comptabilisée dans le taux)</span>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-hd">
+      <div>
+        <div class="modal-title" id="modal-quai-lbl">Quai —</div>
+        <div class="modal-range" id="modal-range-lbl">--:-- → --:--</div>
+      </div>
+      <button class="modal-x" id="mClose">✕</button>
+    </div>
+    <div class="modal-bd">
+      <label>Nom du transporteur</label>
+      <input type="text" id="fCarrier" placeholder="Ex : DHL, Geodis, XPO… ou PAUSE" autocomplete="off">
+      <div class="err" id="fErr">⚠ Veuillez saisir le nom du transporteur.</div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn btn-ghost" id="mCancel">Annuler</button>
+      <button class="btn btn-primary" id="mSave">Valider</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const H_START    = 6;
+const H_END      = 11;
+const STEP       = 10;
+const TOTAL      = (H_END - H_START) * 60 / STEP;
+const SLOT_H     = 36;
+const TOTAL_MINS = (H_END - H_START) * 60;
+
+let currentDate  = new Date();
+currentDate.setHours(0,0,0,0);
+let appointments = JSON.parse(localStorage.getItem('qp_appts2') || '[]');
+let dragState    = null;
+
+function dateKey(d) { return d.toISOString().split('T')[0]; }
+
+function slotToTime(s) {
+  const t = H_START * 60 + s * STEP;
+  return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+}
+
+function timeToMins(hhmm) {
+  const [h,m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function timeToSlot(hhmm) {
+  const [h,m] = hhmm.split(':').map(Number);
+  return ((h - H_START) * 60 + m) / STEP;
+}
+
+function minsToLabel(mins) {
+  if (mins === 0) return '0 min';
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins/60), m = mins%60;
+  return m ? `${h}h${String(m).padStart(2,'0')}` : `${h}h00`;
+}
+
+function isPause(carrier) {
+  return /^pause$/i.test(carrier.trim());
+}
+
+function fmtDate(d) {
+  return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+function updateDisplay() {
+  const txt = fmtDate(currentDate);
+  document.getElementById('display-date').textContent = txt;
+  document.getElementById('brandSub').dataset.date = txt;
+}
+
+document.getElementById('prev').addEventListener('click', ()=>{
+  currentDate.setDate(currentDate.getDate()-1);
+  updateDisplay(); render();
+});
+document.getElementById('next').addEventListener('click', ()=>{
+  currentDate.setDate(currentDate.getDate()+1);
+  updateDisplay(); render();
+});
+
+function buildGrid() {
+  const grid = document.getElementById('planGrid');
+  grid.innerHTML = '';
+  for (let s = 0; s < TOTAL; s++) {
+    const mins = H_START * 60 + s * STEP;
+    const h = Math.floor(mins/60), m = mins % 60;
+    const isHour = m === 0, isHalf = m === 30;
+    const timeStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+
+    const lbl = document.createElement('div');
+    lbl.className = 't-label' + (isHour?' hour':isHalf?' half':'');
+    lbl.textContent = (isHour||isHalf) ? timeStr : '';
+    grid.appendChild(lbl);
+
+    for (let q = 1; q <= 3; q++) {
+      const cell = document.createElement('div');
+      cell.className = `slot q${q}-col${isHour?' hour-start':isHalf?' half-start':''}`;
+      cell.dataset.slot = s;
+      cell.dataset.quai = q;
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function render() {
+  document.querySelectorAll('.event-block,.now-line').forEach(e=>e.remove());
+  document.querySelectorAll('.slot').forEach(s=>s.classList.remove('selecting'));
+
+  const key = dateKey(currentDate);
+  const day = appointments.filter(a => a.date === key);
+
+  day.forEach(appt => {
+    const s0 = timeToSlot(appt.start);
+    const s1 = timeToSlot(appt.end);
+    const durSlots = s1 - s0;
+    const cells = document.querySelectorAll(`.slot[data-quai="${appt.quai}"]`);
+    const anchor = [...cells].find(c => parseInt(c.dataset.slot) === s0);
+    if (!anchor) return;
+
+    const pause = isPause(appt.carrier);
+    const el = document.createElement('div');
+    el.className = `event-block q${appt.quai}${pause?' pause':''}`;
+    el.style.top = '2px';
+    el.style.height = (durSlots * SLOT_H - 4) + 'px';
+    el.innerHTML = `
+      <div class="ev-carrier">${pause ? '⏸ PAUSE' : appt.carrier}</div>
+      <div class="ev-time">${appt.start} → ${appt.end}</div>
+      <button class="ev-del" data-id="${appt.id}" title="Supprimer">✕</button>
+    `;
+    el.querySelector('.ev-del').addEventListener('click', e => {
+      e.stopPropagation();
+      appointments = appointments.filter(a => a.id !== appt.id);
+      save(); render();
+      showToast('RDV supprimé');
+    });
+    anchor.appendChild(el);
+  });
+
+  const now = new Date();
+  if (dateKey(now) === key) {
+    const nowMins = (now.getHours() - H_START) * 60 + now.getMinutes();
+    if (nowMins >= 0 && nowMins <= TOTAL_MINS) {
+      const pg = document.getElementById('planGrid');
+      pg.style.position = 'relative';
+      const nl = document.createElement('div');
+      nl.className = 'now-line';
+      nl.style.top = (nowMins / STEP * SLOT_H) + 'px';
+      pg.appendChild(nl);
+    }
+  }
+
+  updateStats(day);
+}
+
+function updateStats(day) {
+  document.getElementById('s-total').textContent = day.length;
+  for (let q = 1; q <= 3; q++) {
+    const rdvCount = day.filter(a => a.quai === q).length;
+    document.getElementById('s-q'+q).textContent = rdvCount;
+
+    // occupancy: exclude pauses
+    const active = day.filter(a => a.quai === q && !isPause(a.carrier));
+    let mins = 0;
+    active.forEach(a => { mins += timeToMins(a.end) - timeToMins(a.start); });
+    const pct = Math.min(100, Math.round((mins / TOTAL_MINS) * 100));
+
+    document.getElementById('occ-bar-'+q).style.width = pct + '%';
+    document.getElementById('occ-pct-'+q).textContent = pct + ' %';
+    document.getElementById('occ-time-'+q).textContent = minsToLabel(mins);
+  }
+}
+
+function save() {
+  localStorage.setItem('qp_appts2', JSON.stringify(appointments));
+}
+
+const planGrid = document.getElementById('planGrid');
+
+function getSlotUnder(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const cell = el.closest('.slot');
+  if (!cell) return null;
+  return { quai:parseInt(cell.dataset.quai), slot:parseInt(cell.dataset.slot) };
+}
+
+function highlightRange(quai, s0, s1) {
+  document.querySelectorAll('.slot').forEach(c=>c.classList.remove('selecting'));
+  const lo=Math.min(s0,s1), hi=Math.max(s0,s1);
+  document.querySelectorAll(`.slot[data-quai="${quai}"]`).forEach(c=>{
+    const s=parseInt(c.dataset.slot);
+    if(s>=lo&&s<=hi) c.classList.add('selecting');
+  });
+}
+
+planGrid.addEventListener('mousedown', e => {
+  const info = getSlotUnder(e.clientX, e.clientY);
+  if (!info||e.target.closest('.event-block')) return;
+  e.preventDefault();
+  dragState = {quai:info.quai, startSlot:info.slot, endSlot:info.slot};
+  highlightRange(info.quai, info.slot, info.slot);
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragState) return;
+  const info = getSlotUnder(e.clientX, e.clientY);
+  if (!info||info.quai!==dragState.quai) return;
+  dragState.endSlot = info.slot;
+  highlightRange(dragState.quai, dragState.startSlot, dragState.endSlot);
+});
+
+document.addEventListener('mouseup', () => {
+  if (!dragState) return;
+  const {quai,startSlot,endSlot} = dragState;
+  dragState = null;
+  document.querySelectorAll('.slot').forEach(c=>c.classList.remove('selecting'));
+  openModal(quai, Math.min(startSlot,endSlot), Math.max(startSlot,endSlot)+1);
+});
+
+planGrid.addEventListener('touchstart', e=>{
+  const t=e.touches[0];
+  const info=getSlotUnder(t.clientX,t.clientY);
+  if(!info) return;
+  dragState={quai:info.quai,startSlot:info.slot,endSlot:info.slot};
+},{passive:true});
+
+planGrid.addEventListener('touchmove', e=>{
+  if(!dragState) return;
+  const t=e.touches[0];
+  const info=getSlotUnder(t.clientX,t.clientY);
+  if(!info||info.quai!==dragState.quai) return;
+  dragState.endSlot=info.slot;
+  highlightRange(dragState.quai,dragState.startSlot,dragState.endSlot);
+},{passive:true});
+
+planGrid.addEventListener('touchend', ()=>{
+  if(!dragState) return;
+  const {quai,startSlot,endSlot}=dragState;
+  dragState=null;
+  document.querySelectorAll('.slot').forEach(c=>c.classList.remove('selecting'));
+  openModal(quai,Math.min(startSlot,endSlot),Math.max(startSlot,endSlot)+1);
+});
+
+let pendingAppt = null;
+
+function openModal(quai, slotStart, slotEnd) {
+  pendingAppt = {quai, start:slotToTime(slotStart), end:slotToTime(slotEnd)};
+  document.getElementById('modal-quai-lbl').textContent = `Quai ${quai}`;
+  document.getElementById('modal-range-lbl').textContent = `${pendingAppt.start} → ${pendingAppt.end}`;
+  document.getElementById('fCarrier').value = '';
+  document.getElementById('fErr').style.display = 'none';
+  document.getElementById('overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('fCarrier').focus(), 80);
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  pendingAppt = null;
+}
+
+document.getElementById('mClose').addEventListener('click', closeModal);
+document.getElementById('mCancel').addEventListener('click', closeModal);
+document.getElementById('overlay').addEventListener('click', e=>{
+  if(e.target===document.getElementById('overlay')) closeModal();
+});
+
+function doSave() {
+  const carrier = document.getElementById('fCarrier').value.trim();
+  if (!carrier) {
+    document.getElementById('fErr').style.display='block';
+    document.getElementById('fCarrier').focus();
+    return;
+  }
+  appointments.push({
+    id:Date.now().toString(),
+    date:dateKey(currentDate),
+    quai:pendingAppt.quai,
+    carrier,
+    start:pendingAppt.start,
+    end:pendingAppt.end
+  });
+  save(); closeModal(); render();
+  showToast(isPause(carrier) ? '⏸ Pause ajoutée' : `✓ ${carrier} — Quai ${pendingAppt.quai}`);
+}
+
+document.getElementById('mSave').addEventListener('click', doSave);
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') closeModal();
+  if(e.key==='Enter'&&document.getElementById('overlay').classList.contains('open')) doSave();
+});
+
+updateDisplay();
+buildGrid();
+render();
+setInterval(render, 60000);
+</script>
+</body>
+</html>
